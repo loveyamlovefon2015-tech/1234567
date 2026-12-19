@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>เกมเศรษฐี สมิงพระรามอาสา (ม.1)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
+
+    :root {
+      --bg: #2b1d14;
+      --board-bg: #f5ebd6;
+      --tile-bg: #fffaf0;
+      --gold: #c9973e;
+      --dark: #3b2416;
+      --p0: #e53935; /* แดง */
+      --p1: #1e88e5; /* น้ำเงิน */
+      --p2: #43a047; /* เขียว */
+      --p3: #fb8c00; /* ส้ม */
+    }
+
+    * { box-sizing: border-box; font-family: 'Sarabun', sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #4a3020, #1f140d);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+    }
+
+    h1 {
+      margin: 6px 0 12px;
+      color: #f6d37b;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      font-size: 1.5rem;
+      text-align: center;
+    }
+
+    /* Setup Screen */
+    #setupScreen {
+      background: var(--board-bg);
+      color: var(--dark);
+      border: 4px solid var(--gold);
+      border-radius: 16px;
+      padding: 20px;
+      max-width: 780px;
+      width: 100%;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    .setup-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+    .player-setup-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px;
+      border-left: 8px solid #ccc;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .player-setup-card label { font-weight: 700; display: block; margin-top: 6px; font-size: 0.9rem; }
+    .player-setup-card input, .player-setup-card select {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid #bbb;
+      margin-top: 4px;
+      font-size: 0.95rem;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #d4a13c, #a87520);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+      transition: transform 0.1s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary { background: #6d4c41; }
+    .btn-danger { background: #c62828; }
+
+    /* Game Layout */
+    #gameScreen { display: none; width: 100%; max-width: 1200px; }
+    .game-layout {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .game-layout { grid-template-columns: 1fr; }
+    }
+
+    /* 7x7 Board (24 perimeter tiles) */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-template-rows: repeat(7, 1fr);
+      gap: 4px;
+      background: var(--gold);
+      border: 5px solid #8a621c;
+      border-radius: 14px;
+      padding: 5px;
+      aspect-ratio: 1 / 1;
+      max-width: 740px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .tile {
+      background: var(--tile-bg);
+      color: var(--dark);
+      border-radius: 6px;
+      padding: 3px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      border: 3px solid #d7c3a0;
+      font-size: 0.68rem;
+      text-align: center;
+      overflow: hidden;
+    }
+    .tile-header {
+      height: 12px;
+      border-radius: 3px;
+      font-size: 0.55rem;
+      color: #fff;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #9e8360;
+    }
+    .tile-name { font-weight: 700; line-height: 1.12; margin: 2px 0; }
+    .tile-price { font-size: 0.62rem; color: #5d4037; font-weight: 600; }
+    .tile-buildings { font-size: 0.72rem; min-height: 14px; }
+    .tokens {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 2px;
+      margin-top: 1px;
+    }
+    .token {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+
+    /* Center area */
+    .board-center {
+      grid-column: 2 / 7;
+      grid-row: 2 / 7;
+      background: radial-gradient(circle, #fff5e1, #e8d5b2);
+      border-radius: 10px;
+      color: var(--dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px;
+      text-align: center;
+      border: 2px solid var(--gold);
+    }
+    .dice-box {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 0;
+    }
+    .die {
+      width: 54px;
+      height: 54px;
+      background: #fff;
+      border: 3px solid var(--dark);
+      border-radius: 12px;
+      font-size: 1.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    .log-box {
+      width: 100%;
+      height: 100px;
+      background: rgba(255,255,255,0.8);
+      border: 1px solid #c9b086;
+      border-radius: 8px;
+      padding: 6px 8px;
+      overflow-y: auto;
+      font-size: 0.78rem;
+      text-align: left;
+    }
+    .log-box div { margin-bottom: 3px; border-bottom: 1px dashed #e0cfb0; padding-bottom: 2px; }
+
+    /* Side Panel */
+    .side-panel { display: flex; flex-direction: column; gap: 10px; }
+    .player-card {
+      background: var(--board-bg);
+      color: var(--dark);
+      border-radius: 12px;
+      padding: 10px 12px;
+      border-left: 8px solid #ccc;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+      transition: transform 0.15s;
+    }
+    .player-card.active {
+      outline: 3px solid #ffd54f;
+      transform: scale(1.02);
+    }
+    .player-card.bankrupt { opacity: 0.45; filter: grayscale(0.8); }
+    .player-title { display: flex; justify-content: space-between; font-weight: 700; font-size: 1rem; }
+    .player-meta { font-size: 0.82rem; margin-top: 3px; color: #4e342e; }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      margin-top: 4px;
+      background: #e0d0b0;
+    }
+    .badge.ok { background: #c8e6c9; color: #1b5e20; }
+    .badge.wait { background: #ffe0b2; color: #e65100; }
+    .badge.jail { background: #ffcdd2; color: #b71c1c; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 14px;
+    }
+    .modal {
+      background: var(--board-bg);
+      color: var(--dark);
+      border: 4px solid var(--gold);
+      border-radius: 16px;
+      padding: 20px;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    .modal h2 { margin-top: 0; color: #5d3a1a; }
+    .modal-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+    .quiz-btn {
+      width: 100%;
+      text-align: left;
+      margin-top: 6px;
+      background: #fff;
+      color: var(--dark);
+      border: 2px solid #c9973e;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+    .quiz-btn:hover { background: #fff3cd; }
+  </style>
+</head>
+<body>
+  <h1>🏰 เกมเศรษฐี ราชาธิราช ตอนสมิงพระรามอาสา (ม.1)</h1>
+
+  <!-- หน้าลงชื่อเข้าใช้และเลือกตัวละคร -->
+  <div id="setupScreen">
+    <h2 style="margin-top:0; text-align:center;">ลงชื่อผู้เล่นทั้ง 4 คน &amp; เลือกตัวละคร</h2>
+    <p style="text-align:center; font-size:0.9rem; margin-top:-6px;">
+      กติกาสำคัญ: <b>รอบแรกยังซื้อเมืองไม่ได้</b> เมื่อเดินผ่านจุดเริ่มต้นครบ 1 รอบ จึงจะเริ่มซื้อที่ดินและสร้างบ้านได้ (สีช่องจะเปลี่ยนตามสีผู้เล่น)
+    </p>
+    <div class="setup-grid" id="setupGrid"></div>
+    <div style="text-align:center;">
+      <button class="btn" onclick="startGame()">⚔️ เริ่มการแข่งขัน</button>
+    </div>
+  </div>
+
+  <!-- หน้าเกม -->
+  <div id="gameScreen">
+    <div class="game-layout">
+      <div class="board" id="board">
+        <div class="board-center">
+          <div>
+            <div style="font-size:0.85rem; color:#6d4c41;">ตาของผู้เล่น</div>
+            <div id="turnBanner" style="font-size:1.25rem; font-weight:700;">-</div>
+          </div>
+
+          <div class="dice-box">
+            <div class="die" id="die1">1</div>
+            <div class="die" id="die2">1</div>
+          </div>
+
+          <button class="btn" id="rollBtn" onclick="rollDice()">🎲 ทอยลูกเต๋า</button>
+
+          <div class="log-box" id="logBox"></div>
+        </div>
+      </div>
+
+      <div class="side-panel" id="sidePanel"></div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <h2 id="modalTitle"></h2>
+      <div id="modalBody"></div>
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <script>
+    const PLAYER_COLORS = [
+      { hex: '#e53935', name: 'สีแดง' },
+      { hex: '#1e88e5', name: 'สีน้ำเงิน' },
+      { hex: '#43a047', name: 'สีเขียว' },
+      { hex: '#fb8c00', name: 'สีส้ม' }
+    ];
+
+    const CHARACTERS = [
+      { name: 'สมิงพระราม', icon: '🛡️' },
+      { name: 'กามนี', icon: '🐎' },
+      { name: 'พระเจ้าฝรั่งมังฆ้อง', icon: '👑' },
+      { name: 'พระเจ้ากรุงจีน', icon: '🐉' },
+      { name: 'พระมหาเถร', icon: '🙏' },
+      { name: 'อมาตย์เฒ่า', icon: '📜' },
+      { name: 'สมิงนครอินทร์', icon: '⚔️' },
+      { name: 'พระเจ้าราชาธิราช', icon: '🏛️' }
+    ];
+
+    // 24 ช่อง (เรียงตามเข็มนาฬิการอบกระดาน 7x7)
+    const TILES = [
+      { id: 0,  name: 'ด่านกรุงอังวะ', type: 'start', desc: 'รับเงินเดือน 200 ตำลึง' },
+      { id: 1,  name: 'ค่ายม้าเร็ว', type: 'prop', price: 120, rent: 40 },
+      { id: 2,  name: 'พระราชโองการ', type: 'chance' },
+      { id: 3,  name: 'ลานประลองช้าง', type: 'prop', price: 140, rent: 50 },
+      { id: 4,  name: 'ทุ่งหญ้านอกเมือง', type: 'prop', price: 160, rent: 55 },
+      { id: 5,  name: 'คำถามวรรณคดี', type: 'quiz' },
+      { id: 6,  name: 'ค่ายทัพกรุงจีน', type: 'corner', desc: 'พักทัพ 1 ตา' },
+      { id: 7,  name: 'โรงช้างต้น', type: 'prop', price: 180, rent: 65 },
+      { id: 8,  name: 'ส่วยอากร', type: 'tax', amount: 100 },
+      { id: 9,  name: 'ด่านชายแดนพม่า', type: 'prop', price: 200, rent: 75 },
+      { id: 10, name: 'พระราชโองการ', type: 'chance' },
+      { id: 11, name: 'เรือนพักเสนาบดี', type: 'prop', price: 220, rent: 80 },
+      { id: 12, name: 'คุมขังเชลย', type: 'jail', desc: 'พัก 1 ตา หรือจ่าย 100 ตำลึง' },
+      { id: 13, name: 'ท้องพระโรงอังวะ', type: 'prop', price: 240, rent: 90 },
+      { id: 14, name: 'คำถามวรรณคดี', type: 'quiz' },
+      { id: 15, name: 'ตำหนักราชธิดา', type: 'prop', price: 260, rent: 100 },
+      { id: 16, name: 'พระราชโองการ', type: 'chance' },
+      { id: 17, name: 'ด่านเมืองแปร', type: 'prop', price: 280, rent: 110 },
+      { id: 18, name: 'กองทัพบุกประชิด', type: 'gotojail', desc: 'ส่งไปช่องคุมขังเชลย' },
+      { id: 19, name: 'เมืองเมาะตะมะ', type: 'prop', price: 300, rent: 120 },
+      { id: 20, name: 'คำถามวรรณคดี', type: 'quiz' },
+      { id: 21, name: 'เมืองหงสาวดี', type: 'prop', price: 340, rent: 140 },
+      { id: 22, name: 'บำเหน็จศึก', type: 'bonus', amount: 150 },
+      { id: 23, name: 'ป้อมปราการหลวง', type: 'prop', price: 380, rent: 160 }
+    ];
+
+    const CHANCE_CARDS = [
+      { text: 'พระเจ้าฝรั่งมังฆ้องพระราชทานรางวัลความกล้าหาญ รับ 200 ตำลึง', money: 200 },
+      { text: 'สมิงพระรามชนะศึกกามนี ประชาชนแซ่ซ้อง รับ 150 ตำลึง', money: 150 },
+      { text: 'ม้าศึกได้รับบาดเจ็บ ต้องจ่ายค่ารักษา 100 ตำลึง', money: -100 },
+      { text: 'ได้รับพระราชโองการให้ไปประจำการที่ "ค่ายม้าเร็ว" (ช่อง 1)', move: 1 },
+      { text: 'เสบียงกองทัพขาดแคลน จ่ายค่าเสบียง 120 ตำลึง', money: -120 },
+      { text: 'ได้รับส่วยจากเมืองขึ้น รับ 180 ตำลึง', money: 180 }
+    ];
+
+    const QUIZ_LIST = [
+      { q: 'เรื่องสมิงพระรามอาสา อยู่ในวรรณคดีเรื่องใด?', a: ['ราชาธิราช', 'สามก๊ก', 'ขุนช้างขุนแผน', 'พระอภัยมณี'], c: 0 },
+      { q: 'กามนีเป็นแม่ทัพของฝ่ายใด?', a: ['มอญ', 'พม่า', 'กรุงจีน', 'อยุธยา'], c: 2 },
+      { q: 'พระเจ้าฝรั่งมังฆ้องเป็นกษัตริย์ของเมืองใด?', a: ['หงสาวดี', 'อังวะ', 'เมาะตะมะ', 'เชียงใหม่'], c: 1 },
+      { q: 'สมิงพระรามเป็นเชลยชาวใด?', a: ['มอญ (หงสาวดี)', 'พม่า', 'จีน', 'ละว้า'], c: 0 },
+      { q: 'ก่อนออกรบ สมิงพระรามเลือกอาวุธใด?', a: ['ธนู', 'ดาบสองมือ', 'ง้าว', 'ทวน'], c: 2 },
+      { q: 'เหตุใดสมิงพระรามจึงอาสาออกรบแทนฝ่ายอังวะ?', a: ['อยากได้ทรัพย์สมบัติ', 'กตัญญูและรักษาเกียรติยศ', 'ถูกบังคับให้รบ', 'อยากหนีกลับบ้าน'], c: 1 },
+      { q: 'สมิงพระรามสังหารกามนีได้อย่างไร?', a: ['ใช้ธนูยิง', 'วางแผนล่อและฟันด้วยง้าว', 'ให้ช้างเหยียบ', 'วางยาพิษ'], c: 1 },
+      { q: 'ข้อใดคือคุณธรรมเด่นของสมิงพระราม?', a: ['ความโลภ', 'ความขลาด', 'ความกล้าหาญและซื่อสัตย์', 'ความอิจฉา'], c: 2 },
+      { q: 'หลังชนะศึก พระเจ้าฝรั่งมังฆ้องทรงปูนบำเหน็จอย่างไร?', a: ['ปล่อยตัวทันที', 'พระราชทานราชธิดาและสมบัติ', 'แต่งตั้งเป็นกษัตริย์จีน', 'ส่งกลับหงสาวดีพร้อมทองคำอย่างเดียว'], c: 1 },
+      { q: 'เมื่อสมิงพระรามถูกเนรเทศหรือกลับเมือง เขาแสดงความซื่อสัตย์อย่างไร?', a: ['ยึดเมืองอังวะ', 'ทำร้ายพระเจ้าฝรั่งมังฆ้อง', 'ไม่ทรยศต่อพระเจ้าราชาธิราชและไม่ทำร้ายฝ่ายอังวะ', 'หนีไปอยู่เมืองจีน'], c: 2 }
+    ];
+
+    let players = [];
+    let currentTurn = 0;
+    let gameActive = false;
+
+    // ตำแหน่ง grid (row, col) 1-based สำหรับกระดาน 7x7 รอบนอก 24 ช่อง
+    function getGridPos(index) {
+      if (index <= 6) return { row: 7, col: 7 - index };          // ล่าง ขวา->ซ้าย
+      if (index <= 12) return { row: 7 - (index - 6), col: 1 };   // ซ้าย ล่าง->บน
+      if (index <= 18) return { row: 1, col: 1 + (index - 12) };  // บน ซ้าย->ขวา
+      return { row: 1 + (index - 18), col: 7 };                   // ขวา บน->ล่าง
+    }
+
+    // สร้างหน้า Setup
+    function initSetup() {
+      const grid = document.getElementById('setupGrid');
+      grid.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const opts = CHARACTERS.map((ch, idx) =>
+          `<option value="${idx}" ${idx === i ? 'selected' : ''}>${ch.icon} ${ch.name}</option>`
+        ).join('');
+        grid.innerHTML += `
+          <div class="player-setup-card" style="border-left-color:${PLAYER_COLORS[i].hex}">
+            <div style="font-weight:700; color:${PLAYER_COLORS[i].hex};">ผู้เล่นที่ ${i + 1} (${PLAYER_COLORS[i].name})</div>
+            <label>ชื่อผู้เล่น</label>
+            <input type="text" id="pName${i}" value="ผู้เล่น ${i + 1}" />
+            <label>เลือกตัวละคร / หมาก</label>
+            <select id="pChar${i}">${opts}</select>
+          </div>
+        `;
+      }
+    }
+
+    function startGame() {
+      players = [];
+      for (let i = 0; i < 4; i++) {
+        const name = document.getElementById(`pName${i}`).value.trim() || `ผู้เล่น ${i + 1}`;
+        const charIdx = parseInt(document.getElementById(`pChar${i}`).value, 10);
+        players.push({
+          id: i,
+          name,
+          charName: CHARACTERS[charIdx].name,
+          icon: CHARACTERS[charIdx].icon,
+          color: PLAYER_COLORS[i].hex,
+          money: 1500,
+          pos: 0,
+          laps: 0,          // นับรอบ: ต้อง >= 1 ถึงจะซื้อเมืองได้
+          skipTurns: 0,
+          inJail: false,
+          bankrupt: false
+        });
+      }
+      TILES.forEach(t => { t.owner = null; t.level = 0; });
+      currentTurn = 0;
+      gameActive = true;
+
+      document.getElementById('setupScreen').style.display = 'none';
+      document.getElementById('gameScreen').style.display = 'block';
+      document.getElementById('logBox').innerHTML = '';
+      addLog('🎮 เริ่มเกม! รอบแรกทุกคนยังซื้อเมืองไม่ได้ ต้องเดินผ่านด่านกรุงอังวะครบ 1 รอบก่อน');
+      renderAll();
+    }
+
+    function renderAll() {
+      renderBoard();
+      renderSidePanel();
+      const p = players[currentTurn];
+      document.getElementById('turnBanner').innerHTML =
+        `<span style="color:${p.color}">${p.icon} ${p.name}</span> (${p.charName})`;
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('board');
+      // ลบเฉพาะช่องเก่า เก็บ board-center ไว้
+      board.querySelectorAll('.tile').forEach(el => el.remove());
+
+      TILES.forEach((tile, idx) => {
+        const pos = getGridPos(idx);
+        const div = document.createElement('div');
+        div.className = 'tile';
+        div.style.gridRow = pos.row;
+        div.style.gridColumn = pos.col;
+
+        let headerColor = '#9e8360';
+        let headerText = '';
+        if (tile.type === 'start') { headerColor = '#2e7d32'; headerText = 'จุดเริ่มต้น'; }
+        else if (tile.type === 'chance') { headerColor = '#6a1b9a'; headerText = 'เสี่ยงทาย'; }
+        else if (tile.type === 'quiz') { headerColor = '#0277bd'; headerText = 'คำถาม ม.1'; }
+        else if (tile.type === 'jail' || tile.type === 'gotojail') { headerColor = '#b71c1c'; headerText = 'คุมขัง'; }
+        else if (tile.type === 'tax') { headerColor = '#d84315'; headerText = 'ภาษี'; }
+        else if (tile.type === 'bonus') { headerColor = '#f9a825'; headerText = 'รางวัล'; }
+        else if (tile.type === 'corner') { headerColor = '#5d4037'; headerText = 'พักทัพ'; }
+
+        if (tile.owner !== null && tile.owner !== undefined) {
+          const owner = players[tile.owner];
+          div.style.borderColor = owner.color;
+          headerColor = owner.color;
+          headerText = owner.name;
+        }
+
+        const buildingIcons = tile.level === 1 ? '🏠' : tile.level === 2 ? '🏰' : tile.level === 3 ? '👑🏰' : '';
+        const rentNow = tile.type === 'prop' ? Math.round(tile.rent * (1 + tile.level * 0.8)) : 0;
+        const priceText = tile.type === 'prop'
+          ? (tile.owner !== null && tile.owner !== undefined ? `ผ่านทาง ${rentNow}` : `${tile.price} ตำลึง`)
+          : (tile.desc || '');
+
+        const tokensHtml = players
+          .filter(p => !p.bankrupt && p.pos === idx)
+          .map(p => `<div class="token" style="background:${p.color}" title="${p.name} (${p.charName})">${p.icon}</div>`)
+          .join('');
+
+        div.innerHTML = `
+          <div class="tile-header" style="background:${headerColor}">${headerText}</div>
+          <div class="tile-name">${tile.name}</div>
+          <div class="tile-buildings">${buildingIcons}</div>
+          <div class="tile-price">${priceText}</div>
+          <div class="tokens">${tokensHtml}</div>
+        `;
+        board.appendChild(div);
+      });
+    }
+
+    function renderSidePanel() {
+      const panel = document.getElementById('sidePanel');
+      panel.innerHTML = players.map(p => {
+        const ownedCount = TILES.filter(t => t.owner === p.id).length;
+        const statusBadge = p.bankrupt
+          ? `<span class="badge jail">ล้มละลาย</span>`
+          : p.inJail
+          ? `<span class="badge jail">ถูกคุมขัง</span>`
+          : p.laps < 1
+          ? `<span class="badge wait">รอบที่ 1 (ยังซื้อไม่ได้)</span>`
+          : `<span class="badge ok">รอบที่ ${p.laps + 1} (ซื้อที่ดินได้)</span>`;
+
+        return `
+          <div class="player-card ${p.id === currentTurn && !p.bankrupt ? 'active' : ''} ${p.bankrupt ? 'bankrupt' : ''}" style="border-left-color:${p.color}">
+            <div class="player-title">
+              <span>${p.icon} ${p.name}</span>
+              <span>💰 ${p.money}</span>
+            </div>
+            <div class="player-meta">${p.charName} • เมืองที่ครอง: ${ownedCount} แห่ง</div>
+            ${statusBadge}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addLog(msg) {
+      const box = document.getElementById('logBox');
+      const div = document.createElement('div');
+      div.textContent = msg;
+      box.prepend(div);
+    }
+
+    function rollDice() {
+      if (!gameActive) return;
+      const p = players[currentTurn];
+      const rollBtn = document.getElementById('rollBtn');
+      rollBtn.disabled = true;
+
+      if (p.inJail) {
+        showModal('ถูกคุมขังเชลย', `${p.name} อยู่ที่ช่องคุมขังเชลย จะจ่าย 100 ตำลึงเพื่อออกทันที หรือหยุด 1 ตา?`, [
+          {
+            text: 'จ่าย 100 ตำลึง (ออกทันที)',
+            cls: 'btn',
+            onClick: () => {
+              p.money -= 100;
+              p.inJail = false;
+              addLog(`${p.name} จ่าย 100 ตำลึงออกจากที่คุมขัง`);
+              closeModal();
+              rollBtn.disabled = false;
+              renderAll();
+            }
+          },
+          {
+            text: 'หยุด 1 ตา',
+            cls: 'btn btn-secondary',
+            onClick: () => {
+              p.inJail = false;
+              addLog(`${p.name} หยุดพัก 1 ตาในที่คุมขัง`);
+              closeModal();
+              nextTurn();
+            }
+          }
+        ]);
+        return;
+      }
+
+      if (p.skipTurns > 0) {
+        p.skipTurns--;
+        addLog(`${p.name} พักทัพ 1 ตา`);
+        nextTurn();
+        return;
+      }
+
+      const d1 = Math.floor(Math.random() * 6) + 1;
+      const d2 = Math.floor(Math.random() * 6) + 1;
+      document.getElementById('die1').textContent = d1;
+      document.getElementById('die2').textContent = d2;
+      const steps = d1 + d2;
+      addLog(`${p.name} ทอยได้ ${d1} + ${d2} = ${steps}`);
+
+      const oldPos = p.pos;
+      p.pos = (p.pos + steps) % TILES.length;
+
+      if (oldPos + steps >= TILES.length) {
+        p.laps += 1;
+        p.money += 200;
+        addLog(`🎉 ${p.name} ผ่านด่านกรุงอังวะ ครบ ${p.laps} รอบ รับเงินเดือน 200 ตำลึง (ปลดล็อกการซื้อเมืองแล้ว!)`);
+      }
+
+      renderAll();
+      setTimeout(() => handleTile(p, TILES[p.pos]), 350);
+    }
+
+    function handleTile(p, tile) {
+      if (tile.type === 'prop') {
+        if (tile.owner === null || tile.owner === undefined) {
+          if (p.laps < 1) {
+            showModal(tile.name, `คุณยังอยู่ใน <b>รอบที่ 1</b> ตามกติกาจึงยังไม่สามารถซื้อที่ดินได้`, [
+              { text: 'ตกลง', cls: 'btn', onClick: () => { closeModal(); nextTurn(); } }
+            ]);
+          } else if (p.money >= tile.price) {
+            showModal(`ซื้อเมือง: ${tile.name}`, `ราคา <b>${tile.price} ตำลึง</b> (ค่าผ่านทางเริ่มต้น ${tile.rent} ตำลึง)<br>ต้องการซื้อเมืองนี้หรือไม่?`, [
+              {
+                text: `ซื้อ (${tile.price} ตำลึง)`,
+                cls: 'btn',
+                onClick: () => {
+                  p.money -= tile.price;
+                  tile.owner = p.id;
+                  tile.level = 0;
+                  addLog(`🚩 ${p.name} ซื้อ ${tile.name} เรียบร้อยแล้ว`);
+                  closeModal();
+                  nextTurn();
+                }
+              },
+              { text: 'ไม่ซื้อ', cls: 'btn btn-secondary', onClick: () => { closeModal(); nextTurn(); } }
+            ]);
+          } else {
+            addLog(`${p.name} เงินไม่พอซื้อ ${tile.name}`);
+            nextTurn();
+          }
+        } else if (tile.owner === p.id) {
+          const upgradeCost = Math.round(tile.price * 0.6);
+          if (tile.level < 3 && p.money >= upgradeCost) {
+            const nextBuilding = tile.level === 0 ? 'กระโจม (บ้าน) 🏠' : tile.level === 1 ? 'ค่ายป้อมปราการ 🏰' : 'ตำหนักเมืองหลวง 👑🏰';
+            showModal(`อัปเกรดเมือง: ${tile.name}`, `ต้องการสร้าง <b>${nextBuilding}</b> ในราคา <b>${upgradeCost} ตำลึง</b> หรือไม่?`, [
+              {
+                text: `สร้าง (${upgradeCost} ตำลึง)`,
+                cls: 'btn',
+                onClick: () => {
+                  p.money -= upgradeCost;
+                  tile.level += 1;
+                  addLog(`🏗️ ${p.name} อัปเกรด ${tile.name} เป็นระดับ ${tile.level}`);
+                  closeModal();
+                  nextTurn();
+                }
+              },
+              { text: 'ข้าม', cls: 'btn btn-secondary', onClick: () => { closeModal(); nextTurn(); } }
+            ]);
+          } else {
+            nextTurn();
+          }
+        } else {
+          const owner = players[tile.owner];
+          const rent = Math.round(tile.rent * (1 + tile.level * 0.8));
+          p.money -= rent;
+          owner.money += rent;
+          addLog(`💸 ${p.name} ตกเมืองของ ${owner.name} จ่ายค่าผ่านทาง ${rent} ตำลึง`);
+          checkBankruptcy(p);
+          showModal('จ่ายค่าผ่านทาง', `${p.name} ต้องจ่ายค่าผ่านทางให้ <b>${owner.name}</b> จำนวน <b>${rent} ตำลึง</b>`, [
+            { text: 'ตกลง', cls: 'btn', onClick: () => { closeModal(); nextTurn(); } }
+          ]);
+        }
+      } else if (tile.type === 'chance') {
+        const card = CHANCE_CARDS[Math.floor(Math.random() * CHANCE_CARDS.length)];
+        showModal('📜 พระราชโองการ', card.text, [
+          {
+            text: 'ตกลง',
+            cls: 'btn',
+            onClick: () => {
+              if (card.money) {
+                p.money += card.money;
+                addLog(`${p.name} ได้รับผลการ์ด: ${card.text}`);
+                checkBankruptcy(p);
+              }
+              if (card.move !== undefined) {
+                p.pos = card.move;
+                addLog(`${p.name} ย้ายไปช่อง ${TILES[card.move].name}`);
+              }
+              closeModal();
+              nextTurn();
+            }
+          }
+        ]);
+      } else if (tile.type === 'quiz') {
+        const item = QUIZ_LIST[Math.floor(Math.random() * QUIZ_LIST.length)];
+        const btnsHtml = item.a.map((ans, idx) =>
+          `<button class="quiz-btn" onclick="answerQuiz(${idx === item.c})">${idx + 1}. ${ans}</button>`
+        ).join('');
+        showModal('📖 คำถามวรรณคดี ม.1', `<p>${item.q}</p>${btnsHtml}`, []);
+      } else if (tile.type === 'tax') {
+        p.money -= tile.amount;
+        addLog(`💰 ${p.name} จ่ายส่วยอากร ${tile.amount} ตำลึง`);
+        checkBankruptcy(p);
+        showModal('ส่วยอากร', `จ่ายภาษีจำนวน <b>${tile.amount} ตำลึง</b>`, [
+          { text: 'ตกลง', cls: 'btn', onClick: () => { closeModal(); nextTurn(); } }
+        ]);
+      } else if (tile.type === 'bonus') {
+        p.money += tile.amount;
+        addLog(`🎁 ${p.name} ได้รับบำเหน็จศึก ${tile.amount} ตำลึง`);
+        showModal('บำเหน็จศึก', `รับเงินรางวัลจำนวน <b>${tile.amount} ตำลึง</b>`, [
+          { text: 'ตกลง', cls: 'btn', onClick: () => { closeModal(); nextTurn(); } }
+        ]);
+      } else if (tile.type === 'corner') {
+        p.skipTurns = 1;
+        addLog(`🏕️ ${p.name} พักทัพ 1 ตา`);
+        nextTurn();
+      } else if (tile.type === 'gotojail') {
+        p.pos = 12;
+        p.inJail = true;
+        addLog(`⛓️ ${p.name} ถูกส่งไปช่องคุมขังเชลย`);
+        showModal('กองทัพบุกประชิด!', `${p.name} ถูกส่งตัวไปคุมขังเชลย`, [
+          { text: 'ตกลง', cls: 'btn', onClick: () => { closeModal(); nextTurn(); } }
+        ]);
+      } else {
+        nextTurn();
+      }
+    }
+
+    function answerQuiz(isCorrect) {
+      const p = players[currentTurn];
+      if (isCorrect) {
+        p.money += 150;
+        addLog(`✅ ${p.name} ตอบคำถามวรรณคดีถูก! รับ 150 ตำลึง`);
+        showModal('ตอบถูกต้อง! 🎉', 'รับรางวัล <b>150 ตำลึง</b>', [
+          { text: 'ตกลง', cls: 'btn', onClick: () => { closeModal(); nextTurn(); } }
+        ]);
+      } else {
+        addLog(`❌ ${p.name} ตอบคำถามวรรณคดีไม่ถูกต้อง`);
+        showModal('ยังไม่ถูกต้อง 😅', 'ไว้แก้ตัวใหม่รอบหน้านะครับ', [
+          { text: 'ตกลง', cls: 'btn', onClick: () => { closeModal(); nextTurn(); } }
+        ]);
+      }
+    }
+
+    function checkBankruptcy(p) {
+      if (p.money < 0) {
+        p.bankrupt = true;
+        TILES.forEach(t => { if (t.owner === p.id) { t.owner = null; t.level = 0; } });
+        addLog(`💀 ${p.name} ล้มละลาย! เมืองทั้งหมดกลับเป็นของส่วนกลาง`);
+      }
+    }
+
+    function nextTurn() {
+      const alive = players.filter(p => !p.bankrupt);
+      if (alive.length === 1) {
+        gameActive = false;
+        const winner = alive[0];
+        showModal('🏆 ผู้ชนะเกมเศรษฐี!', `<h3 style="color:${winner.color}">${winner.icon} ${winner.name} (${winner.charName})</h3><p>เงินคงเหลือ: ${winner.money} ตำลึง</p>`, [
+          { text: 'เล่นใหม่อีกครั้ง', cls: 'btn', onClick: () => location.reload() }
+        ]);
+        renderAll();
+        return;
+      }
+
+      do {
+        currentTurn = (currentTurn + 1) % players.length;
+      } while (players[currentTurn].bankrupt);
+
+      document.getElementById('rollBtn').disabled = false;
+      renderAll();
+    }
+
+    function showModal(title, bodyHtml, actions) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      const actDiv = document.getElementById('modalActions');
+      actDiv.innerHTML = '';
+      actions.forEach(a => {
+        const btn = document.createElement('button');
+        btn.className = a.cls;
+        btn.textContent = a.text;
+        btn.onclick = a.onClick;
+        actDiv.appendChild(btn);
+      });
+      document.getElementById('modalOverlay').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('modalOverlay').style.display = 'none';
+    }
+
+    initSetup();
+  </script>
+</body>
+</html>
